@@ -1,6 +1,6 @@
 from django.db import models
 from django.core.validators import MinValueValidator, MaxValueValidator
-
+from django.contrib.auth.models import User
 class Employee(models.Model):
     first_name = models.CharField(
         max_length = 100,
@@ -20,6 +20,37 @@ class Employee(models.Model):
     email = models.EmailField(
         unique = True,
         verbose_name = "Электронная почта"
+    )
+    
+    user = models.OneToOneField(
+    User,
+    on_delete=models.SET_NULL,
+    null=True,
+    blank=True,
+    related_name="employee_profile",
+    verbose_name="Учётная запись"
+    )
+
+    ROLE_CHOICES = [
+    ("employee", "Сотрудник"),
+    ("manager", "Руководитель"),
+    ("admin", "Администратор"),
+    ]
+
+    role = models.CharField(
+    max_length=20,
+    choices=ROLE_CHOICES,
+    default="employee",
+    verbose_name="Роль"
+    )
+
+    manager = models.ForeignKey(
+    "self",
+    on_delete=models.SET_NULL,
+    null=True,
+    blank=True,
+    related_name="team_members",
+    verbose_name="Руководитель"
     )
 
     created_at = models.DateTimeField(

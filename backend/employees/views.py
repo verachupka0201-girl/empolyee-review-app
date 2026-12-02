@@ -1,4 +1,5 @@
 from rest_framework import generics
+from rest_framework.permissions import IsAuthenticated
 from .models import Employee, Review
 from .serializers import EmployeeSerializer, ReviewSerializer
 from django.contrib.auth import authenticate, login, logout
@@ -12,10 +13,12 @@ import json
 class EmployeeListView(generics.ListAPIView):
     queryset = Employee.objects.all()
     serializer_class = EmployeeSerializer
+    permission_classes = [IsAuthenticated]
     
 class ReviewListView(generics.ListAPIView):
     queryset = Review.objects.all()
-    serializer_class = ReviewSerializer    
+    serializer_class = ReviewSerializer 
+    permission_classes = [IsAuthenticated]   
     
 @ensure_csrf_cookie
 def csrf_token_view(request):
@@ -62,5 +65,71 @@ def register_view(request):
             {"error": "Некорректные данные"},
             status=400
         )    
+        
+
+@csrf_protect
+@require_POST
+def login_view(request):
+    try:
+        data = json.loads(request.body)
+
+        email = data.get("email", "").strip().lower()
+        password = data.get("password", "")
+
+        if not email or not password:
+            return JsonResponse(
+                {"error": "Введите email и пароль"},
+                status=400
+            )
+
+        user = authenticate(
+            request,
+            username=email,
+            password=password
+        )
+
+        if user is None:
+            return JsonResponse(
+                {"error": "Неверный email или пароль"},
+                status=401
+            )
+
+        login(request, user)
+
+        return JsonResponse({
+            "message": "Вход выполнен успешно",
+            "email": user.email,
+            "name": user.first_name
+        })
+
+    except json.JSONDecodeError:
+        return JsonResponse(
+            {"error": "Некорректные данные"},
+            status=400
+        )
+
+
+def current_user_view(request):
+    if request.user.is_authenticated:
+        return JsonResponse({
+            "authenticated": True,
+            "email": request.user.email,
+            "name": request.user.first_name
+        })
+
+    return JsonResponse({
+        "authenticated": False
+    }, status=401)
+ 
+
+@csrf_protect
+@require_POST
+def logout_view(request):
+    logout(request)
+
+    return JsonResponse({
+        "message": "Выход выполнен успешно"
+    })
+     
 
 # Create your views here.

@@ -1,92 +1,127 @@
 import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 
 function Dashboard() {
   const [employees, setEmployees] = useState([]);
+  const [reviews, setReviews] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [reviews, setReviews] = useState([]);
+  const navigate = useNavigate();
+
+  const handleLogout = async () => {
+    try {
+      const csrfResponse = await fetch("/api/csrf/", {
+        credentials: "include",
+      });
+
+      const csrfData = await csrfResponse.json();
+
+      const response = await fetch("/api/logout/", {
+        method: "POST",
+        credentials: "include",
+        headers: {
+          "X-CSRFToken": csrfData.csrfToken,
+        },
+      });
+
+      if (!response.ok) {
+        throw new Error("Не удалось выйти из аккаунта");
+      }
+
+      navigate("/", { replace: true });
+    } catch (err) {
+      setError(err.message);
+    }
+  };
 
   useEffect(() => {
-    fetch("/api/employees/")
-      .then((response) => {
-        if (!response.ok) {
-          throw new Error("Не удалось загрузить сотрудников");
+    const loadDashboard = async () => {
+      try {
+        const authResponse = await fetch("/api/me/", {
+          credentials: "include",
+        });
+
+        if (authResponse.status === 401) {
+          navigate("/", { replace: true });
+          return;
         }
 
-        return response.json();
-      })
-      .then((data) => {
-        setEmployees(data);
-        setLoading(false);
-      })
-      .catch((error) => {
-        setError(error.message);
-        setLoading(false);
-      });
-  }, []);
-
-  useEffect(() => {
-    fetch("/api/reviews/")
-      .then((response) => {
-        if (!response.ok) {
-          throw new Error("Не удалось загрузить оценки");
+        if (!authResponse.ok) {
+          throw new Error("Не удалось проверить авторизацию");
         }
-        return response.json();
-      })
-      .then((data) => {
-        setReviews(data);
-      })
-      .catch((error) => {
-        setError(error.message);
-      });
-  }, []);
+
+        const [employeesResponse, reviewsResponse] = await Promise.all([
+          fetch("/api/employees/", { credentials: "include" }),
+          fetch("/api/reviews/", { credentials: "include" }),
+        ]);
+
+        if (!employeesResponse.ok || !reviewsResponse.ok) {
+          throw new Error("Не удалось загрузить данные");
+        }
+
+        const employeesData = await employeesResponse.json();
+        const reviewsData = await reviewsResponse.json();
+
+        setEmployees(employeesData);
+        setReviews(reviewsData);
+      } catch (err) {
+        setError(err.message);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    loadDashboard();
+  }, [navigate]);
+
+  if (loading) {
+    return <p className="p-6">Загрузка...</p>;
+  }
+
+  if (error) {
+    return <p className="p-6 text-red-600">{error}</p>;
+  }
+
   return (
-    <div className="overflow-x-auto rounded-lg border border-gray-200 bg-white">
-      {loading && <p>Загрузка сотрудников...</p>}
-      {error && <p>{error}</p>}
-      <h1>Список сотрудников</h1>
+    <div className="p-6">
+      <div className="flex justify-between items-center mb-6">
+        <h1 className="text-3xl font-bold text-blue-900">Список сотрудников</h1>
 
-      <table className="w-full border-collapse text-left">
-        <thead>
-          <tr>
-            <th className="border-b bg-gray-100 px-4 py-3 font-semibold">
-              Имя
-            </th>
-            <th className="border-b bg-gray-100 px-4 py-3 font-semibold">
-              Фамилия
-            </th>
-            <th className="border-b bg-gray-100 px-4 py-3 font-semibold">
-              Должность
-            </th>
-            <th className="border-b bg-gray-100 px-4 py-3 font-semibold">
-              Email
-            </th>
-          </tr>
-        </thead>
+        <button
+          onClick={handleLogout}
+          className="bg-red-600 text-white px-5 py-2 rounded-lg hover:bg-red-700 transition-colors"
+        >
+          Выйти
+        </button>
+      </div>
 
-        <tbody>
-          {employees.map((employee) => (
-            <tr
-              key={employee.id}
-              className="transition-colors hover:bg-blue-50"
-            >
-              <td className="border-b border-gray-100 px-4 py-3">
-                {employee.first_name}
-              </td>
-              <td className="border-b border-gray-100 px-4 py-3">
-                {employee.last_name}
-              </td>
-              <td className="border-b border-gray-100 px-4 py-3">
-                {employee.position}
-              </td>
-              <td className="border-b border-gray-100 px-4 py-3">
-                {employee.email}
-              </td>
+      <div className="overflow-x-auto rounded-lg border border-gray-200 bg-white">
+        <table className="w-full border-collapse text-left">
+          <thead>
+            <tr>
+              <th className="border-b bg-gray-100 px-4 py-3">Имя</th>
+              <th className="border-b bg-gray-100 px-4 py-3">Фамилия</th>
+              <th className="border-b bg-gray-100 px-4 py-3">Должность</th>
+              <th className="border-b bg-gray-100 px-4 py-3">Email</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
-      <h2 className="text-2xl font-bold mt-8 mb-4">Оценки сотрудников</h2>
+          </thead>
+
+          <tbody>
+            {employees.map((employee) => (
+              <tr key={employee.id} className="hover:bg-blue-50">
+                <td className="border-b px-4 py-3">{employee.first_name}</td>
+                <td className="border-b px-4 py-3">{employee.last_name}</td>
+                <td className="border-b px-4 py-3">{employee.position}</td>
+                <td className="border-b px-4 py-3">{employee.email}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <h2 className="text-2xl font-bold text-blue-900 mt-8 mb-4">
+        Оценки сотрудников
+      </h2>
 
       <div className="overflow-x-auto rounded-lg border border-gray-200 bg-white">
         <table className="w-full text-left">
