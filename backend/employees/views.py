@@ -74,7 +74,71 @@ class ReviewListView(generics.ListCreateAPIView):
             return Review.objects.filter(employee__manager=employee) | Review.objects.filter(employee=employee)
 
         return Review.objects.filter(employee=employee)
-    
+
+
+class ReviewDetailView(generics.RetrieveUpdateDestroyAPIView):
+    serializer_class = ReviewSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        user = self.request.user
+
+        if user.is_superuser:
+            return Review.objects.all()
+
+        try:
+            employee = user.employee_profile
+        except Employee.DoesNotExist:
+            return Review.objects.none()
+
+        if employee.role == "admin":
+            return Review.objects.all()
+
+        if employee.role == "manager":
+            return Review.objects.filter(
+                employee__manager=employee
+            ) | Review.objects.filter(employee=employee)
+
+        return Review.objects.none()
+
+    def perform_update(self, serializer):
+        user = self.request.user
+
+        if user.is_superuser:
+            serializer.save()
+            return
+
+        try:
+            employee = user.employee_profile
+        except Employee.DoesNotExist:
+            from rest_framework.exceptions import PermissionDenied
+            raise PermissionDenied("Профиль сотрудника не найден")
+
+        if employee.role not in ["admin", "manager"]:
+            from rest_framework.exceptions import PermissionDenied
+            raise PermissionDenied("У вас нет прав для редактирования отзывов")
+
+        serializer.save()
+
+    def perform_destroy(self, instance):
+        user = self.request.user
+        
+        if user.is_superuser:
+            instance.delete()
+            return
+        
+        try:
+            employee = user.employee_profile
+        
+        except Employee.DoesNotExist:
+            from rest_framework.exceptions import PermissionDenied
+            raise PermissionDenied("Профиль сотрудника не найден")
+        
+        if employee.role not in ["admin", "manager"]:
+            from rest_framework.exceptions import PermissionDenied
+            raise PermissionDenied("У вам нет прав для удаления отзывов")    
+
+        instance.delete()    
 @ensure_csrf_cookie
 def csrf_token_view(request):
     return JsonResponse({

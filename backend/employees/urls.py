@@ -2,6 +2,7 @@ from django.urls import path
 from .views import (
     EmployeeListView,
     ReviewListView,
+    ReviewDetailView,
     csrf_token_view,
     register_view,
     login_view,
@@ -17,4 +18,5 @@ urlpatterns = [
     path('login/', login_view, name='login'),
     path('me/', current_user_view, name='current-user'),
     path('logout/', logout_view, name='logout'),
+    path('reviews/<int:pk>/', ReviewDetailView.as_view(), name='review-detail'),
 ]

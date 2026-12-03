@@ -28,6 +28,7 @@ function Dashboard() {
   const [error, setError] = useState("");
   const [currentUser, setCurrentUser] = useState(null);
   const [showForm, setShowForm] = useState(false);
+  const [editingReview, setEditingReview] = useState(null);
   const [saving, setSaving] = useState(false);
 
   const [formData, setFormData] = useState({
@@ -38,6 +39,79 @@ function Dashboard() {
     comment: "",
   });
   const navigate = useNavigate();
+  const handleEditReview = async (e) => {
+    e.preventDefault();
+    setSaving(true);
+    setError("");
+
+    try {
+      const csrfResponse = await fetch("/api/csrf/", {
+        credentials: "include",
+      });
+      const csrfData = await csrfResponse.json();
+
+      const response = await fetch(`/api/reviews/${editingReview.id}/`, {
+        method: "PATCH",
+        credentials: "include",
+        headers: {
+          "Content-Type": "application/json",
+          "X-CSRFToken": csrfData.csrfToken,
+        },
+        body: JSON.stringify({
+          review_date: editingReview.review_date,
+          soft_skills_score: Number(editingReview.soft_skills_score),
+          hard_skills_score: Number(editingReview.hard_skills_score),
+          comment: editingReview.comment,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error("Не удалось изменить отзыв");
+      }
+
+      setReviews((previous) =>
+        previous.map((review) => (review.id === data.id ? data : review)),
+      );
+
+      setEditingReview(null);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSaving(false);
+    }
+  };
+  const handleDeleteReview = async (reviewId) => {
+    if (!window.confirm("Вы действительно хотите удалить этот отзыв?")) {
+      return;
+    }
+
+    try {
+      const csrfResponse = await fetch("/api/csrf/", {
+        credentials: "include",
+      });
+      const csrfData = await csrfResponse.json();
+
+      const response = await fetch(`/api/reviews/${reviewId}/`, {
+        method: "DELETE",
+        credentials: "include",
+        headers: {
+          "X-CSRFToken": csrfData.csrfToken,
+        },
+      });
+
+      if (!response.ok) {
+        throw new Error("Не удалось удалить отзыв");
+      }
+
+      setReviews((previous) =>
+        previous.filter((review) => review.id !== reviewId),
+      );
+    } catch (err) {
+      setError(err.message);
+    }
+  };
   const handleReviewSubmit = async (e) => {
     e.preventDefault();
     setSaving(true);
@@ -313,7 +387,96 @@ function Dashboard() {
           </button>
         </form>
       )}
+      {editingReview && (
+        <form
+          onSubmit={handleEditReview}
+          className="mb-6 p-6 border rounded-lg bg-white space-y-4"
+        >
+          <h3 className="text-xl font-bold">Редактировать отзыв</h3>
 
+          <div>
+            <label className="block mb-1">Дата оценки</label>
+            <input
+              type="date"
+              required
+              value={editingReview.review_date}
+              onChange={(e) =>
+                setEditingReview({
+                  ...editingReview,
+                  review_date: e.target.value,
+                })
+              }
+              className="w-full border rounded p-2"
+            />
+          </div>
+
+          <div>
+            <label className="block mb-1">Soft Skills</label>
+            <input
+              type="number"
+              min="1"
+              max="10"
+              required
+              value={editingReview.soft_skills_score}
+              onChange={(e) =>
+                setEditingReview({
+                  ...editingReview,
+                  soft_skills_score: e.target.value,
+                })
+              }
+              className="w-full border rounded p-2"
+            />
+          </div>
+
+          <div>
+            <label className="block mb-1">Hard Skills</label>
+            <input
+              type="number"
+              min="1"
+              max="10"
+              required
+              value={editingReview.hard_skills_score}
+              onChange={(e) =>
+                setEditingReview({
+                  ...editingReview,
+                  hard_skills_score: e.target.value,
+                })
+              }
+              className="w-full border rounded p-2"
+            />
+          </div>
+
+          <div>
+            <label className="block mb-1">Комментарий</label>
+            <textarea
+              value={editingReview.comment}
+              onChange={(e) =>
+                setEditingReview({
+                  ...editingReview,
+                  comment: e.target.value,
+                })
+              }
+              className="w-full border rounded p-2"
+            />
+          </div>
+
+          <button
+            type="submit"
+            disabled={saving}
+            className="bg-green-600 text-white px-5 py-2 rounded-lg"
+          >
+            {saving ? "Сохранение..." : "Сохранить изменения"}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setEditingReview(null)}
+            className="ml-3 bg-gray-300 px-5 py-2 rounded-lg"
+          >
+            Отмена
+          </button>
+        </form>
+      )}
       <div className="overflow-x-auto rounded-lg border border-gray-200 bg-white">
         <table className="w-full text-left">
           <thead>
@@ -323,6 +486,7 @@ function Dashboard() {
               <th className="px-4 py-3">Soft Skills</th>
               <th className="px-4 py-3">Hard Skills</th>
               <th className="px-4 py-3">Комментарий</th>
+              <th className="px-4 py-3">Действия</th>
             </tr>
           </thead>
 
@@ -343,6 +507,29 @@ function Dashboard() {
                   <td className="px-4 py-3">{review.soft_skills_score}/10</td>
                   <td className="px-4 py-3">{review.hard_skills_score}/10</td>
                   <td className="px-4 py-3">{review.comment}</td>
+                  <td className="px-4 py-3">
+                    {(currentUser?.role === "admin" ||
+                      currentUser?.role === "manager") && (
+                      <button
+                        onClick={() =>
+                          setEditingReview({
+                            ...review,
+                            soft_skills_score: String(review.soft_skills_score),
+                            hard_skills_score: String(review.hard_skills_score),
+                          })
+                        }
+                        className="bg-yellow-500 text-white px-3 py-1 rounded hover:bg-yellow-600"
+                      >
+                        Редактировать
+                      </button>
+                    )}
+                    <button
+                      onClick={() => handleDeleteReview(review.id)}
+                      className="ml-2 bg-red-600 text-white px-3 py-1 rounded hover:bg-red-700"
+                    >
+                      Удалить
+                    </button>
+                  </td>
                 </tr>
               );
             })}
