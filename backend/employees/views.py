@@ -33,10 +33,29 @@ class EmployeeListView(generics.ListAPIView):
 
         return Employee.objects.filter(id=employee.id)
     
-class ReviewListView(generics.ListAPIView):
+class ReviewListView(generics.ListCreateAPIView):
     serializer_class = ReviewSerializer
     permission_classes = [IsAuthenticated]
+    def perform_create(self, serializer):
+        user = self.request.user
 
+        try:
+            reviewer = user.employee_profile
+        except Employee.DoesNotExist:
+            from rest_framework.exceptions import PermissionDenied
+            raise PermissionDenied("Профиль сотрудника не найден")
+
+        employee = serializer.validated_data["employee"]
+
+        if reviewer.role == "employee":
+            from rest_framework.exceptions import PermissionDenied
+            raise PermissionDenied("У вас нет прав для создания отзывов")
+
+        if reviewer.role == "manager" and employee.manager_id != reviewer.id:
+            from rest_framework.exceptions import PermissionDenied
+            raise PermissionDenied("Можно оценивать только сотрудников своей команды")
+
+        serializer.save(reviewer=reviewer)
     def get_queryset(self):
         user = self.request.user
 

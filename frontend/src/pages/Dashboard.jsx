@@ -26,8 +26,65 @@ function Dashboard() {
   }, [reviews]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const navigate = useNavigate();
+  const [currentUser, setCurrentUser] = useState(null);
+  const [showForm, setShowForm] = useState(false);
+  const [saving, setSaving] = useState(false);
 
+  const [formData, setFormData] = useState({
+    employee: "",
+    review_date: new Date().toISOString().split("T")[0],
+    soft_skills_score: 10,
+    hard_skills_score: 10,
+    comment: "",
+  });
+  const navigate = useNavigate();
+  const handleReviewSubmit = async (e) => {
+    e.preventDefault();
+    setSaving(true);
+    setError("");
+
+    try {
+      const csrfResponse = await fetch("/api/csrf/", {
+        credentials: "include",
+      });
+      const csrfData = await csrfResponse.json();
+
+      const response = await fetch("/api/reviews/", {
+        method: "POST",
+        credentials: "include",
+        headers: {
+          "Content-Type": "application/json",
+          "X-CSRFToken": csrfData.csrfToken,
+        },
+        body: JSON.stringify({
+          ...formData,
+          employee: Number(formData.employee),
+          soft_skills_score: Number(formData.soft_skills_score),
+          hard_skills_score: Number(formData.hard_skills_score),
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.detail || "Не удалось сохранить отзыв");
+      }
+
+      setReviews((previous) => [...previous, data]);
+      setShowForm(false);
+      setFormData({
+        employee: "",
+        review_date: new Date().toISOString().split("T")[0],
+        soft_skills_score: 10,
+        hard_skills_score: 10,
+        comment: "",
+      });
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSaving(false);
+    }
+  };
   const handleLogout = async () => {
     try {
       const csrfResponse = await fetch("/api/csrf/", {
@@ -69,6 +126,9 @@ function Dashboard() {
         if (!authResponse.ok) {
           throw new Error("Не удалось проверить авторизацию");
         }
+
+        const userData = await authResponse.json();
+        setCurrentUser(userData);
 
         const [employeesResponse, reviewsResponse] = await Promise.all([
           fetch("/api/employees/", { credentials: "include" }),
@@ -146,9 +206,113 @@ function Dashboard() {
         </table>
       </div>
 
-      <h2 className="text-2xl font-bold text-blue-900 mt-8 mb-4">
-        Оценки сотрудников
-      </h2>
+      <div className="flex justify-between items-center mt-8 mb-4">
+        <h2 className="text-2xl font-bold text-blue-900">Оценки сотрудников</h2>
+
+        {(currentUser?.role === "admin" || currentUser?.role === "manager") && (
+          <button
+            onClick={() => setShowForm(!showForm)}
+            className="bg-blue-600 text-white px-5 py-2 rounded-lg hover:bg-blue-700"
+          >
+            {showForm ? "Отмена" : "Добавить отзыв"}
+          </button>
+        )}
+      </div>
+
+      {showForm && (
+        <form
+          onSubmit={handleReviewSubmit}
+          className="mb-6 p-6 border rounded-lg bg-white space-y-4"
+        >
+          <div>
+            <label className="block mb-1">Сотрудник</label>
+            <select
+              required
+              value={formData.employee}
+              onChange={(e) =>
+                setFormData({ ...formData, employee: e.target.value })
+              }
+              className="w-full border rounded p-2"
+            >
+              <option value="">Выберите сотрудника</option>
+              {employees.map((employee) => (
+                <option key={employee.id} value={employee.id}>
+                  {employee.first_name} {employee.last_name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="block mb-1">Дата оценки</label>
+            <input
+              type="date"
+              required
+              value={formData.review_date}
+              onChange={(e) =>
+                setFormData({ ...formData, review_date: e.target.value })
+              }
+              className="w-full border rounded p-2"
+            />
+          </div>
+
+          <div>
+            <label className="block mb-1">Soft Skills (1–10)</label>
+            <input
+              type="number"
+              min="1"
+              max="10"
+              required
+              value={formData.soft_skills_score}
+              onChange={(e) =>
+                setFormData({
+                  ...formData,
+                  soft_skills_score: e.target.value,
+                })
+              }
+              className="w-full border rounded p-2"
+            />
+          </div>
+
+          <div>
+            <label className="block mb-1">Hard Skills (1–10)</label>
+            <input
+              type="number"
+              min="1"
+              max="10"
+              required
+              value={formData.hard_skills_score}
+              onChange={(e) =>
+                setFormData({
+                  ...formData,
+                  hard_skills_score: e.target.value,
+                })
+              }
+              className="w-full border rounded p-2"
+            />
+          </div>
+
+          <div>
+            <label className="block mb-1">Комментарий</label>
+            <textarea
+              value={formData.comment}
+              onChange={(e) =>
+                setFormData({ ...formData, comment: e.target.value })
+              }
+              className="w-full border rounded p-2"
+              rows="3"
+            />
+          </div>
+
+          <button
+            type="submit"
+            disabled={saving}
+            className="bg-green-600 text-white px-5 py-2 rounded-lg hover:bg-green-700 disabled:opacity-50"
+          >
+            {saving ? "Сохранение..." : "Сохранить отзыв"}
+          </button>
+        </form>
+      )}
 
       <div className="overflow-x-auto rounded-lg border border-gray-200 bg-white">
         <table className="w-full text-left">
