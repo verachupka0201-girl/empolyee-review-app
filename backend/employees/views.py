@@ -11,14 +11,50 @@ from django.middleware.csrf import get_token
 import json
 
 class EmployeeListView(generics.ListAPIView):
-    queryset = Employee.objects.all()
     serializer_class = EmployeeSerializer
     permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        user = self.request.user
+
+        if user.is_superuser:
+            return Employee.objects.all()
+
+        try:
+            employee = user.employee_profile
+        except Employee.DoesNotExist:
+            return Employee.objects.none()
+
+        if employee.role == "admin":
+            return Employee.objects.all()
+
+        if employee.role == "manager":
+            return Employee.objects.filter(manager=employee) | Employee.objects.filter(id=employee.id)
+
+        return Employee.objects.filter(id=employee.id)
     
 class ReviewListView(generics.ListAPIView):
-    queryset = Review.objects.all()
-    serializer_class = ReviewSerializer 
-    permission_classes = [IsAuthenticated]   
+    serializer_class = ReviewSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        user = self.request.user
+
+        if user.is_superuser:
+            return Review.objects.all()
+
+        try:
+            employee = user.employee_profile
+        except Employee.DoesNotExist:
+            return Review.objects.none()
+
+        if employee.role == "admin":
+            return Review.objects.all()
+
+        if employee.role == "manager":
+            return Review.objects.filter(employee__manager=employee) | Review.objects.filter(employee=employee)
+
+        return Review.objects.filter(employee=employee)
     
 @ensure_csrf_cookie
 def csrf_token_view(request):
@@ -53,6 +89,15 @@ def register_view(request):
             email=email,
             password=password,
             first_name=name
+        )
+
+        Employee.objects.create(
+            user=user,
+            first_name=name,
+            last_name="",
+            position="Сотрудник",
+            email=email,
+            role="employee"
         )
 
         return JsonResponse(
@@ -111,10 +156,16 @@ def login_view(request):
 
 def current_user_view(request):
     if request.user.is_authenticated:
+        try:
+            employee = request.user.employee_profile
+            role = employee.role
+        except Employee.DoesNotExist:
+            role = "employee"    
         return JsonResponse({
             "authenticated": True,
             "email": request.user.email,
-            "name": request.user.first_name
+            "name": request.user.first_name,
+            "role": role
         })
 
     return JsonResponse({

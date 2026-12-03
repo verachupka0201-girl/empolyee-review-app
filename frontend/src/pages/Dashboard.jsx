@@ -1,9 +1,29 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 
 function Dashboard() {
   const [employees, setEmployees] = useState([]);
   const [reviews, setReviews] = useState([]);
+  const averageScores = useMemo(() => {
+    if (reviews.length === 0) {
+      return { soft: 0, hard: 0 };
+    }
+
+    const totalSoft = reviews.reduce(
+      (sum, review) => sum + review.soft_skills_score,
+      0,
+    );
+
+    const totalHard = reviews.reduce(
+      (sum, review) => sum + review.hard_skills_score,
+      0,
+    );
+
+    return {
+      soft: (totalSoft / reviews.length).toFixed(1),
+      hard: (totalHard / reviews.length).toFixed(1),
+    };
+  }, [reviews]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const navigate = useNavigate();
@@ -86,7 +106,14 @@ function Dashboard() {
     <div className="p-6">
       <div className="flex justify-between items-center mb-6">
         <h1 className="text-3xl font-bold text-blue-900">Список сотрудников</h1>
-
+        <div className="mb-6 flex gap-6">
+          <p>
+            Средняя оценка Soft Skills: <strong>{averageScores.soft}</strong>
+          </p>
+          <p>
+            Средняя оценка Hard Skills: <strong>{averageScores.hard}</strong>
+          </p>
+        </div>
         <button
           onClick={handleLogout}
           className="bg-red-600 text-white px-5 py-2 rounded-lg hover:bg-red-700 transition-colors"
