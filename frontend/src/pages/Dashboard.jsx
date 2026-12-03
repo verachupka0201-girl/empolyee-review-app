@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 
 function Dashboard() {
   const [employees, setEmployees] = useState([]);
+  const [searchTerm, setSearchTerm] = useState("");
   const [reviews, setReviews] = useState([]);
   const averageScores = useMemo(() => {
     if (reviews.length === 0) {
@@ -240,6 +241,13 @@ function Dashboard() {
     <div className="p-6">
       <div className="flex justify-between items-center mb-6">
         <h1 className="text-3xl font-bold text-blue-900">Список сотрудников</h1>
+        <input
+          type="text"
+          placeholder="Поиск по имени, фамилии или должности..."
+          value={searchTerm}
+          onChange={(e) => setSearchTerm(e.target.value)}
+          className="border rounded-lg px-4 py-2 w-80"
+        />
         <div className="mb-6 flex gap-6">
           <p>
             Средняя оценка Soft Skills: <strong>{averageScores.soft}</strong>
@@ -268,14 +276,23 @@ function Dashboard() {
           </thead>
 
           <tbody>
-            {employees.map((employee) => (
-              <tr key={employee.id} className="hover:bg-blue-50">
-                <td className="border-b px-4 py-3">{employee.first_name}</td>
-                <td className="border-b px-4 py-3">{employee.last_name}</td>
-                <td className="border-b px-4 py-3">{employee.position}</td>
-                <td className="border-b px-4 py-3">{employee.email}</td>
-              </tr>
-            ))}
+            {employees
+              .filter((employee) => {
+                const search = searchTerm.toLowerCase();
+                return (
+                  employee.first_name.toLowerCase().includes(search) ||
+                  employee.last_name.toLowerCase().includes(search) ||
+                  employee.position.toLowerCase().includes(search)
+                );
+              })
+              .map((employee) => (
+                <tr key={employee.id} className="hover:bg-blue-50">
+                  <td className="border-b px-4 py-3">{employee.first_name}</td>
+                  <td className="border-b px-4 py-3">{employee.last_name}</td>
+                  <td className="border-b px-4 py-3">{employee.position}</td>
+                  <td className="border-b px-4 py-3">{employee.email}</td>
+                </tr>
+              ))}
           </tbody>
         </table>
       </div>
