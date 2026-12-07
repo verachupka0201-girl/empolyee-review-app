@@ -1,16 +1,102 @@
-# React + Vite
+# Система управления оценками сотрудников
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+## 1. Описание проекта
 
-Currently, two official plugins are available:
+Веб-приложение для управления сотрудниками и оценки их профессиональных и личностных навыков.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+Проект состоит из:
+- Frontend: React + Vite.
+- Backend: Python + Django REST Framework.
+- База данных: SQLite.
 
-## React Compiler
+## 2. Требования для запуска
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+Перед запуском должны быть установлены:
+- Python 3
+- Node.js и npm
+- Git
 
-## Expanding the Oxlint configuration
+## 3. Запуск проекта
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
+### Запуск Backend
+
+Открыть первый терминал VS Code и выполнить:
+
+```bash
+cd ~/employee-review-app
+source venv/bin/activate
+cd backend
+python manage.py runserver
+```
+
+Backend будет доступен по адресу:
+
+http://127.0.0.1:8000/
+
+### Запуск Frontend
+
+Открыть второй терминал VS Code и выполнить:
+
+```bash
+cd ~/employee-review-app/frontend
+npm run dev
+```
+
+Frontend будет доступен по адресу:
+
+http://localhost:5173/
+
+Важно: Backend и Frontend должны работать одновременно в двух терминалах.
+
+## 4. Вход в систему
+
+Открыть в браузере:
+
+http://localhost:5173/
+
+В системе предусмотрены авторизация и регистрация пользователей.
+
+Для входа необходимо использовать зарегистрированный email и пароль.
+
+## 5. Роли пользователей
+
+### Администратор
+- Просмотр всех сотрудников.
+- Просмотр всех оценок.
+- Создание, редактирование и удаление оценок.
+
+### Менеджер
+- Просмотр своей команды и собственных данных.
+- Работа с оценками сотрудников своей команды.
+
+### Сотрудник
+- Просмотр личных данных.
+- Просмотр собственных оценок.
+- Просмотр истории оценивания.
+- Отсутствие доступа к изменению и удалению оценок.
+
+## 6. Основные возможности
+
+- Регистрация и авторизация.
+- Разграничение доступа по ролям.
+- Просмотр сотрудников в виде карточек.
+- Поиск сотрудников.
+- Создание, редактирование и удаление оценок.
+- Фильтрация оценок по сотруднику и периоду.
+- Просмотр средних показателей Soft Skills и Hard Skills.
+- Личный кабинет сотрудника с историей оценивания.
+
+## 7. Структура проекта
+
+```text
+employee-review-app/
+├── backend/
+│   ├── employees/
+│   └── manage.py
+├── frontend/
+│   ├── src/
+│   ├── package.json
+│   └── vite.config.js
+├── venv/
+└── react.md
+```
